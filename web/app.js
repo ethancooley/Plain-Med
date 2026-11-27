@@ -199,9 +199,16 @@ go.addEventListener("click", rewrite);
 source.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) rewrite();
 });
+// Grow the text box to fit longer examples instead of scrolling inside it.
+function fit() {
+  source.style.height = "auto";
+  source.style.height = `${source.scrollHeight + 2}px`;
+}
+source.addEventListener("input", fit);
 document.querySelectorAll("[data-example]").forEach((chip) =>
   chip.addEventListener("click", () => {
     source.value = chip.dataset.example;
+    fit();
     source.focus();
   })
 );
