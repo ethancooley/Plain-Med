@@ -3,7 +3,7 @@
 import { Client } from "https://cdn.jsdelivr.net/npm/@gradio/client@1.19.1/dist/index.min.js";
 
 const SPACE = "ecooley/PlainMed";
-const MAX_GRADE = 20;
+let scaleMax = 20;
 
 const $ = (id) => document.getElementById(id);
 const source = $("source");
@@ -42,14 +42,14 @@ function place(pinId, labelId, grade) {
   }
   pin.hidden = false;
   $(labelId).textContent = grade.toFixed(1);
-  const clamped = Math.max(0, Math.min(MAX_GRADE, grade));
-  pin.style.left = `${Math.max(4, Math.min(96, (clamped / MAX_GRADE) * 100))}%`;
+  const pct = (Math.max(0, grade) / scaleMax) * 100;
+  pin.style.left = `${Math.max(4, Math.min(96, pct))}%`;
 }
 
 function friendlyError(err) {
   const msg = String(err?.message || err || "");
   if (/quota|ZeroGPU|exceeded/i.test(msg)) {
-    return "The free GPU this demo runs on has hit its limit for now. Try again later, or open the Hugging Face Space directly.";
+    return "Hugging Face limits how much GPU time each visitor gets per day, and this browser has used today's. Try again tomorrow, or sign in on the Hugging Face Space for more.";
   }
   if (/sleep|paused|building|not found|404|503/i.test(msg)) {
     return "The model is waking up or unavailable. Give it a minute and try again.";
@@ -90,6 +90,10 @@ async function rewrite() {
     $("o-base").textContent = base || "(no output)";
     const g = parseGrades(summary);
     results.hidden = false;
+    scaleMax = Math.max(20, Math.ceil(Math.max(g.orig || 0, g.base || 0, g.tuned || 0) / 5) * 5);
+    const target = $("target");
+    target.style.left = `${(6 / scaleMax) * 100}%`;
+    target.style.width = `${(2 / scaleMax) * 100}%`;
     place("pin-orig", "g-orig", g.orig);
     place("pin-base", "g-base", g.base);
     place("pin-tuned", "g-tuned", g.tuned);

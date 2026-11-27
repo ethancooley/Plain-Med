@@ -20,7 +20,7 @@ hackathon.
   trained; the base weights stay frozen.
 - **Task:** biomedical sentence in → plain-language rewrite out, targeting a
   6th-grade reading level while preserving medical facts.
-- **Live app:** https://huggingface.co/spaces/ecooley/PlainMed
+- **Live app:** https://plainmed.ethancooley.com (the model itself runs on the Hugging Face Space https://huggingface.co/spaces/ecooley/PlainMed)
 - **Repo:** (https://github.com/ethancooley/Plain-Med)
 
 ## What the model learned (before / after)
@@ -115,6 +115,7 @@ models/
 data/
   raw/ processed/ outputs/
 notebooks/               <- exploration only (not graded)
+web/                     <- static site on Vercel (plainmed.ethancooley.com); calls the Space's /rewrite API
 ```
 
 ## Git LFS (only if the adapter > 10 MB)

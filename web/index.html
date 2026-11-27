@@ -33,7 +33,7 @@
   <main>
     <section class="intro">
       <h1>Medical language, rewritten for the person it's about.</h1>
-      <p class="lede">Paste a sentence from a clinical note, discharge summary or research abstract. A small language model I fine-tuned rewrites it at about a sixth-grade reading level, next to the original model so you can see what the fine-tuning changed.</p>
+      <p class="lede">Paste a sentence from a clinical note, discharge summary or research abstract. A small language model I fine-tuned rewrites it for a patient, aiming for a sixth-grade reading level, next to the original model so you can compare the two.</p>
     </section>
 
     <section class="tool" aria-label="Rewrite clinical text">
@@ -59,7 +59,7 @@
         </div>
         <div class="scale">
           <div class="track"></div>
-          <div class="target" style="left: calc(6 / 20 * 100%); width: calc(2 / 20 * 100%)"><span>Target</span></div>
+          <div class="target" id="target"><span>Target</span></div>
           <div class="pin pin-orig" id="pin-orig"><b id="g-orig"></b><span>Original</span></div>
           <div class="pin pin-base" id="pin-base"><b id="g-base"></b><span>Base model</span></div>
           <div class="pin pin-tuned" id="pin-tuned"><b id="g-tuned"></b><span>PlainMed</span></div>
@@ -97,7 +97,7 @@
         </div>
         <div>
           <h3>Where it runs</h3>
-          <p>This page sends your text to the model hosted on a Hugging Face GPU. The first request after a quiet stretch can take a minute while it wakes up.</p>
+          <p>This page sends your text to the model on a shared Hugging Face GPU. The first request after a quiet stretch can take a minute while it wakes up, and Hugging Face limits how much GPU time each visitor gets per day.</p>
         </div>
       </div>
       <div class="limits">
