@@ -48,7 +48,13 @@ function friendlyError(err) {
   if (/quota|ZeroGPU|exceeded/i.test(msg)) {
     return "Hugging Face limits how much free GPU time each visitor gets per day, and you've used today's. Try again tomorrow, or sign in on the Hugging Face Space for more.";
   }
-  if (err instanceof SpaceError && msg) return msg;
+  if (err instanceof SpaceError) {
+    // Hugging Face doesn't say why over this API. The usual cause is the
+    // per-visitor daily GPU allowance, which runs out after a request or two.
+    return err.message && !/^error$/i.test(err.message)
+      ? err.message
+      : "The model couldn't run this one. Hugging Face gives each visitor a small amount of free GPU time per day, so if you've already tried PlainMed today, come back tomorrow.";
+  }
   if (/waking|timed out/i.test(msg)) {
     return "The model is taking longer than usual to wake up. Try again in a minute.";
   }
