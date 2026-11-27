@@ -1,0 +1,59 @@
+# Keeps the Hugging Face Space (ecooley/PlainMed) in sync with this repo.
+# On every push to main that touches the model app, upload the app files to the
+# Space, which then rebuilds itself. The web/ front end deploys separately on Vercel.
+#
+# Needs one repository secret: HF_TOKEN, a Hugging Face access token with write
+# access (huggingface.co/settings/tokens). Without it, this workflow skips.
+name: Sync to Hugging Face Space
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - app.py
+      - requirements.txt
+      - README.md
+      - models/**
+      - scripts/**
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for token
+        id: token
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "HF_TOKEN secret is not set; skipping the sync."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.present == 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.token.outputs.present == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Upload app files to the Space
+        if: steps.token.outputs.present == 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          pip install -q "huggingface_hub>=0.25"
+          python - <<'PY'
+          from huggingface_hub import HfApi
+          HfApi().upload_folder(
+              repo_id="ecooley/PlainMed",
+              repo_type="space",
+              folder_path=".",
+              allow_patterns=["app.py", "requirements.txt", "README.md", "models/**", "scripts/**"],
+              commit_message="Sync from GitHub",
+          )
+          PY
