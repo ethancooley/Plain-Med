@@ -115,7 +115,7 @@ models/
 data/
   raw/ processed/ outputs/
 notebooks/               <- exploration only (not graded)
-web/                     <- static site on Vercel (plainmed.ethancooley.com); calls the Space's /rewrite API
+web/                     <- static site on Vercel (plainmed.ethancooley.com); calls the Space's /rewrite HTTP API
 ```
 
 ## Git LFS (only if the adapter > 10 MB)

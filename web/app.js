@@ -1,25 +1,20 @@
-// PlainMed front end. The model itself runs on the Hugging Face Space
-// ecooley/PlainMed (ZeroGPU); this page calls its Gradio API endpoint /rewrite.
-import { Client } from "https://cdn.jsdelivr.net/npm/@gradio/client@1.19.1/dist/index.min.js";
+// PlainMed front end. The model runs on the Hugging Face Space ecooley/PlainMed
+// (ZeroGPU). This page calls the Space's Gradio HTTP API for /rewrite directly:
+// POST starts a job, then a GET streams its events until "complete" or "error".
+// (The @gradio/client library sends credentialed requests that Hugging Face's
+// CORS rules block from other domains, so plain fetch is used instead.)
 
-const SPACE = "ecooley/PlainMed";
-let scaleMax = 20;
+const API = "https://ecooley-plainmed.hf.space/gradio_api/call/rewrite";
+const WAKE_LIMIT_MS = 150000;
 
 const $ = (id) => document.getElementById(id);
 const source = $("source");
 const go = $("go");
 const statusEl = $("status");
 const results = $("results");
+let scaleMax = 20;
 
-let clientPromise = null;
-function client() {
-  // Connect once; reset on failure so the next click retries.
-  clientPromise ??= Client.connect(SPACE).catch((err) => {
-    clientPromise = null;
-    throw err;
-  });
-  return clientPromise;
-}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
@@ -46,15 +41,74 @@ function place(pinId, labelId, grade) {
   pin.style.left = `${Math.max(4, Math.min(96, pct))}%`;
 }
 
+class SpaceError extends Error {}
+
 function friendlyError(err) {
   const msg = String(err?.message || err || "");
   if (/quota|ZeroGPU|exceeded/i.test(msg)) {
-    return "Hugging Face limits how much GPU time each visitor gets per day, and this browser has used today's. Try again tomorrow, or sign in on the Hugging Face Space for more.";
+    return "Hugging Face limits how much free GPU time each visitor gets per day, and you've used today's. Try again tomorrow, or sign in on the Hugging Face Space for more.";
   }
-  if (/sleep|paused|building|not found|404|503/i.test(msg)) {
-    return "The model is waking up or unavailable. Give it a minute and try again.";
+  if (err instanceof SpaceError && msg) return msg;
+  if (/waking|timed out/i.test(msg)) {
+    return "The model is taking longer than usual to wake up. Try again in a minute.";
   }
   return "Something went wrong reaching the model. Try again in a moment.";
+}
+
+// Start a job. While the Space is asleep, Hugging Face answers with a
+// non-JSON page or an error status, so keep retrying until it wakes.
+async function startJob(text) {
+  const started = Date.now();
+  let wakeShown = false;
+  while (true) {
+    try {
+      const res = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: [text] }),
+      });
+      if (res.ok) {
+        const body = await res.json().catch(() => null);
+        if (body?.event_id) return body.event_id;
+      }
+    } catch {
+      /* network error while waking; retry */
+    }
+    if (Date.now() - started > WAKE_LIMIT_MS) throw new Error("timed out waking");
+    if (!wakeShown) {
+      setStatus("Waking the model on its GPU. The first request after a quiet stretch can take a minute…");
+      wakeShown = true;
+    }
+    await sleep(5000);
+  }
+}
+
+// Read the job's server-sent events and return the "complete" payload.
+async function readJob(eventId) {
+  const res = await fetch(`${API}/${eventId}`);
+  if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buffer += decoder.decode(value, { stream: true });
+    let cut;
+    while ((cut = buffer.indexOf("\n\n")) !== -1) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      const event = /^event:\s*(.*)$/m.exec(block)?.[1]?.trim();
+      const dataLine = /^data:\s*(.*)$/m.exec(block)?.[1] ?? "null";
+      let data = null;
+      try { data = JSON.parse(dataLine); } catch { data = dataLine; }
+      if (event === "complete") return data;
+      if (event === "error") {
+        const text = typeof data === "string" ? data : data?.message || data?.error || "";
+        throw new SpaceError(text);
+      }
+    }
+    if (done) throw new Error("stream ended without a result");
+  }
 }
 
 async function rewrite() {
@@ -62,28 +116,12 @@ async function rewrite() {
   if (!source.value.trim()) source.value = text;
 
   go.disabled = true;
-  setStatus("Connecting to the model…");
-  const slowTimer = setTimeout(
-    () => setStatus("Waking the model on its GPU. The first request can take a minute…"),
-    6000
-  );
-
+  setStatus("Rewriting… this takes about half a minute.");
   try {
-    const app = await client();
-    setStatus("Rewriting…");
-    const job = app.submit("/rewrite", { text });
-    let data = null;
-    for await (const msg of job) {
-      if (msg.type === "status") {
-        if (msg.stage === "error") throw new Error(msg.message || "error");
-        if (msg.queue && msg.position > 0) setStatus(`In line behind ${msg.position} other request${msg.position === 1 ? "" : "s"}…`);
-        else if (msg.stage === "pending") setStatus("Rewriting…");
-      } else if (msg.type === "data") {
-        data = msg.data;
-        break;
-      }
-    }
-    if (!data) throw new Error("No response");
+    const eventId = await startJob(text);
+    setStatus("Rewriting… this takes about half a minute.");
+    const data = await readJob(eventId);
+    if (!Array.isArray(data)) throw new Error("unexpected response");
 
     const [tuned, base, summary] = data;
     $("o-tuned").textContent = tuned || "(no output)";
@@ -103,7 +141,6 @@ async function rewrite() {
     console.error(err);
     setStatus(friendlyError(err), true);
   } finally {
-    clearTimeout(slowTimer);
     go.disabled = false;
   }
 }
@@ -118,6 +155,3 @@ document.querySelectorAll("[data-example]").forEach((chip) =>
     source.focus();
   })
 );
-
-// Start connecting early so the first click is faster.
-client().catch(() => {});
