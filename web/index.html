@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PlainMed: clinical text, rewritten for patients</title>
+  <meta name="description" content="PlainMed rewrites clinical and biomedical text in plain language a patient can understand. A LoRA fine-tune of Qwen2.5-1.5B, shown side by side with the base model." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="PlainMed" />
+  <meta property="og:url" content="https://plainmed.ethancooley.com/" />
+  <meta property="og:title" content="PlainMed: clinical text, rewritten for patients" />
+  <meta property="og:description" content="A fine-tuned language model that turns medical jargon into plain language, shown next to the base model so you can see what it learned." />
+  <meta property="og:image" content="https://plainmed.ethancooley.com/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="PlainMed rewriting a clinical sentence into plain language." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://plainmed.ethancooley.com/og-image.png" />
+  <link rel="preload" href="/fonts/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>PlainMed</a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="https://github.com/ethancooley/Plain-Med">Code</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <h1>Medical language, rewritten for the person it's about.</h1>
+      <p class="lede">Paste a sentence from a clinical note, discharge summary or research abstract. A small language model I fine-tuned rewrites it at about a sixth-grade reading level, next to the original model so you can see what the fine-tuning changed.</p>
+    </section>
+
+    <section class="tool" aria-label="Rewrite clinical text">
+      <label for="source" class="field-label">Clinical text</label>
+      <textarea id="source" rows="4" maxlength="1200" placeholder="Prophylactic anticoagulation is indicated post-operatively to mitigate thromboembolic risk."></textarea>
+      <div class="examples" role="group" aria-label="Examples">
+        <span class="examples-label">Try one:</span>
+        <button type="button" class="chip" data-example="Serial troponin measurements were obtained to rule out myocardial infarction in the setting of atypical chest pain.">Chest pain workup</button>
+        <button type="button" class="chip" data-example="The patient exhibited postprandial hyperglycemia refractory to oral hypoglycemic agents.">Blood sugar</button>
+        <button type="button" class="chip" data-example="Prophylactic anticoagulation is indicated post-operatively to mitigate thromboembolic risk.">After surgery</button>
+      </div>
+      <div class="actions">
+        <button type="button" id="go" class="primary">Rewrite in plain language</button>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="results" class="results" hidden aria-live="polite">
+      <div class="ruler" aria-label="Reading grade level">
+        <div class="ruler-head">
+          <h2>Reading grade level</h2>
+          <span class="ruler-note">Flesch-Kincaid. Lower is easier to read.</span>
+        </div>
+        <div class="scale">
+          <div class="track"></div>
+          <div class="target" style="left: calc(6 / 20 * 100%); width: calc(2 / 20 * 100%)"><span>Target</span></div>
+          <div class="pin pin-orig" id="pin-orig"><b id="g-orig"></b><span>Original</span></div>
+          <div class="pin pin-base" id="pin-base"><b id="g-base"></b><span>Base model</span></div>
+          <div class="pin pin-tuned" id="pin-tuned"><b id="g-tuned"></b><span>PlainMed</span></div>
+          <div class="ticks"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span></div>
+        </div>
+      </div>
+
+      <div class="outputs">
+        <article class="out out-tuned">
+          <h3>PlainMed <small>fine-tuned</small></h3>
+          <p id="o-tuned"></p>
+        </article>
+        <article class="out out-base">
+          <h3>Base model <small>before fine-tuning</small></h3>
+          <p id="o-base"></p>
+        </article>
+      </div>
+      <p class="caveat">Educational demo only, not medical advice. A rewrite can read easily and still be wrong, so never use it for care decisions.</p>
+    </section>
+
+    <section id="how" class="how">
+      <h2>How it works</h2>
+      <div class="how-grid">
+        <div>
+          <h3>The model</h3>
+          <p>Qwen2.5-1.5B-Instruct with a LoRA adapter. Only a small low-rank adapter was trained; the base weights stay frozen.</p>
+        </div>
+        <div>
+          <h3>The data</h3>
+          <p>PLABA, the National Library of Medicine's set of biomedical sentences paired with professionally written plain-language versions.</p>
+        </div>
+        <div>
+          <h3>The check</h3>
+          <p>Every rewrite is scored for reading grade next to the base model's attempt, so the effect of fine-tuning is visible on each request.</p>
+        </div>
+        <div>
+          <h3>Where it runs</h3>
+          <p>This page sends your text to the model hosted on a Hugging Face GPU. The first request after a quiet stretch can take a minute while it wakes up.</p>
+        </div>
+      </div>
+      <div class="limits">
+        <h3>What it can get wrong</h3>
+        <p>Plain language can quietly drop a qualifier or change a dose, and a reading-level score can't catch that. The model is told not to add advice or reassurance, but instructions aren't guarantees, which is why faithfulness still needs a clinician's review.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Built by <a href="https://ethancooley.com">Ethan Cooley</a></span>
+    <span><a href="https://github.com/ethancooley/Plain-Med">GitHub</a> · <a href="https://huggingface.co/spaces/ecooley/PlainMed">Hugging Face Space</a></span>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
