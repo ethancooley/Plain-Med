@@ -23,7 +23,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 try:  # available only on HF Spaces; no-op elsewhere so the file still runs
     import spaces
 
-    gpu_decorator = spaces.GPU(duration=120)
+    gpu_decorator = spaces.GPU(duration=45)
 except Exception:  # noqa: BLE001
 
     def gpu_decorator(func):

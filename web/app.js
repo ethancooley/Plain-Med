@@ -16,6 +16,45 @@ let scaleMax = 20;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Progress is estimated from time: the Space doesn't report its progress, so
+// the bar eases toward 90% over the typical run time and finishes on reply.
+const progress = {
+  el: $("progress"), fill: $("progress-fill"), step: $("progress-step"), time: $("progress-time"),
+  timer: null, start: 0, phaseStart: 0, expected: 35,
+  begin() {
+    this.start = this.phaseStart = Date.now();
+    this.expected = 35;
+    this.fill.classList.remove("done");
+    this.fill.style.width = "0%";
+    this.el.hidden = false;
+    this.setStep("Sending to the model");
+    clearInterval(this.timer);
+    this.timer = setInterval(() => this.tick(), 400);
+  },
+  setStep(text, expectedSeconds) {
+    this.step.textContent = text;
+    if (expectedSeconds) { this.expected = expectedSeconds; this.phaseStart = Date.now(); }
+  },
+  tick() {
+    const elapsed = (Date.now() - this.start) / 1000;
+    const t = (Date.now() - this.phaseStart) / 1000;
+    const pct = 90 * (1 - Math.exp(-2.2 * t / this.expected));
+    this.fill.style.width = `${Math.max(2, pct)}%`;
+    this.time.textContent = `${Math.round(elapsed)}s`;
+  },
+  finish(ok) {
+    clearInterval(this.timer);
+    if (ok) {
+      this.fill.classList.add("done");
+      this.fill.style.width = "100%";
+      this.step.textContent = "Done";
+      setTimeout(() => { this.el.hidden = true; }, 700);
+    } else {
+      this.el.hidden = true;
+    }
+  },
+};
+
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
   statusEl.classList.toggle("error", isError);
@@ -82,7 +121,8 @@ async function startJob(text) {
     }
     if (Date.now() - started > WAKE_LIMIT_MS) throw new Error("timed out waking");
     if (!wakeShown) {
-      setStatus("Waking the model on its GPU. The first request after a quiet stretch can take a minute…");
+      setStatus("");
+      progress.setStep("Waking the model on its GPU (first request after a quiet stretch)", 60);
       wakeShown = true;
     }
     await sleep(5000);
@@ -122,10 +162,12 @@ async function rewrite() {
   if (!source.value.trim()) source.value = text;
 
   go.disabled = true;
-  setStatus("Rewriting… this takes about half a minute.");
+  setStatus("");
+  progress.begin();
+  let ok = false;
   try {
     const eventId = await startJob(text);
-    setStatus("Rewriting… this takes about half a minute.");
+    progress.setStep("Rewriting with PlainMed and the base model", 35);
     const data = await readJob(eventId);
     if (!Array.isArray(data)) throw new Error("unexpected response");
 
@@ -142,11 +184,13 @@ async function rewrite() {
     place("pin-base", "g-base", g.base);
     place("pin-tuned", "g-tuned", g.tuned);
     setStatus("");
+    ok = true;
     results.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   } catch (err) {
     console.error(err);
     setStatus(friendlyError(err), true);
   } finally {
+    progress.finish(ok);
     go.disabled = false;
   }
 }

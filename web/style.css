@@ -54,6 +54,13 @@ textarea::placeholder { color: #9aa59f; font-style: italic; }
 .status { font-size: 15px; color: var(--muted); }
 .status.error { color: var(--rust); }
 
+.progress { margin-top: 16px; }
+.progress-track { height: 8px; border-radius: 4px; background: var(--teal-soft); overflow: hidden; }
+.progress-fill { height: 100%; width: 0%; border-radius: 4px; background: var(--teal); transition: width .4s linear; }
+.progress-fill.done { transition: width .25s ease-out; }
+.progress-meta { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .progress-fill { transition: none; } }
+
 .results { margin-top: 26px; }
 .ruler { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px 18px; }
 .ruler-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; align-items: baseline; }

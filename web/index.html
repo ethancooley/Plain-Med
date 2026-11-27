@@ -49,6 +49,10 @@
         <button type="button" id="go" class="primary">Rewrite in plain language</button>
         <p id="status" class="status" role="status" aria-live="polite"></p>
       </div>
+      <div id="progress" class="progress" hidden>
+        <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+        <div class="progress-meta"><span id="progress-step">Sending to the model</span><span id="progress-time">0s</span></div>
+      </div>
     </section>
 
     <section id="results" class="results" hidden aria-live="polite">
